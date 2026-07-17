@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bankomat Smart Scanner</title>
+    <!-- HTML5 QR Code Scanner Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+    <style>
+        body { font-family: 'Arial', sans-serif; background-color: #1a1a1a; color: #fff; text-align: center; padding: 20px; }
+        h2 { color: #d4af37; }
+        #reader { width: 100%; max-width: 400px; margin: 20px auto; border: 2px solid #d4af37; border-radius: 8px; overflow: hidden; }
+        .btn-group { margin: 20px; }
+        button { background-color: #2c2c2c; color: #fff; border: 2px solid #d4af37; padding: 10px 20px; font-size: 16px; border-radius: 5px; cursor: pointer; margin: 5px; }
+        button.active { background-color: #d4af37; color: #000; font-weight: bold; }
+        #status { margin-top: 20px; font-size: 18px; color: #888; }
+    </style>
+</head>
+<body>
+
+    <h2>Bankomat Operations - Smart Scanner</h2>
+    <p>Select action type before scanning the item:</p>
+
+    <div class="btn-group">
+        <button id="btnIn" class="active" onclick="setAction('IN')">Stock IN</button>
+        <button id="btnOut" onclick="setAction('OUT')">Stock OUT</button>
+    </div>
+
+    <div id="reader"></div>
+    <div id="status">Ready to scan...</div>
+
+    <script>
+        let currentAction = 'IN';
+        const webAppUrl = "https://script.google.com/macros/s/AKfycbw0_9IIPdb_p2r41HYPwGEG9k67ltwtLeEBLJG4OAmDL5j25G_8poO8AByoVtzZLq14/exec"; // यहाँ अपना Apps Script URL डालें
+
+        function setAction(action) {
+            currentAction = action;
+            document.getElementById('btnIn').classList.toggle('active', action === 'IN');
+            document.getElementById('btnOut').classList.toggle('active', action === 'OUT');
+        }
+
+        function onScanSuccess(decodedText, decodedResult) {
+            // एक बार स्कैन होने पर थोड़ी देर के लिए स्कैनर रोकें
+            html5QrcodeScanner.clear();
+            document.getElementById('status').innerText = `Sending: ${decodedText} (${currentAction})...`;
+
+            // Google Sheet को डेटा भेजना
+            fetch(webAppUrl, {
+                method: "POST",
+                mode: "no-cors", // CORS ब्लॉक से बचने के लिए
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    barcodeId: decodedText,
+                    action: currentAction,
+                    quantity: 1
+                })
+            })
+            .then(() => {
+                document.getElementById('status').style.color = "#4BB543";
+                document.getElementById('status').innerText = `Successfully Logged: ${decodedText}`;
+                // 2 सेकंड बाद स्कैनर दोबारा चालू करें
+                setTimeout(startScanner, 2000);
+            })
+            .catch(error => {
+                document.getElementById('status').style.color = "#FF3333";
+                document.getElementById('status').innerText = "Error uploading data.";
+                setTimeout(startScanner, 2000);
+            });
+        }
+
+        function startScanner() {
+            document.getElementById('status').style.color = "#888";
+            document.getElementById('status').innerText = "Scanning...";
+            html5QrcodeScanner.render(onScanSuccess);
+        }
+
+        const html5QrcodeScanner = new Html5QrcodeScanner("reader", { fps: 10, qrbox: 250 });
+        startScanner();
+    </script>
+</body>
+</html>
